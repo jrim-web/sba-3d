@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="ko">
+  <head><script>(()=>{const B=/\.(glb|bin|gz|gltf)$/i,f0=window.fetch.bind(window);window.fetch=async(i,o)=>{let u;try{u=new URL(typeof i==='string'||i instanceof URL?String(i):i.url,document.baseURI);}catch{return f0(i,o);}if(u.origin!==location.origin||!B.test(u.pathname))return f0(i,o);u.pathname+='.txt';const r=await f0(u.href,o&&o.signal?{signal:o.signal}:undefined);if(!r.ok)return r;const t=atob((await r.text()).trim()),a=new Uint8Array(t.length);for(let k=0;k<t.length;k++)a[k]=t.charCodeAt(k);return new Response(a,{status:200,headers:{'Content-Type':'application/octet-stream','Content-Length':String(a.length)}});};})();</script>
+    <meta name="robots" content="noindex,nofollow,noarchive">
+    <link rel="icon" href="data:,">
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#f6f4ef" />
+    <title>3F 테라스 · RF 옥상정원 3D</title><meta name="claude:search" content="서울창조산업허브 3F 테라스와 RF 옥상정원을 걸어 다니며 보는 three.js 3D 모델입니다. 해치 포토존, 구름 캐노피, 벤치, 사신 조형을 오른쪽 아래 시점 버튼으로 바로 볼 수 있습니다.">
+    <meta name="description" content="서울창조산업허브 건물 전체를 걸어 보는 3D" />
+    <link rel="preload" href="./fonts/SUIT-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./fonts/BigShouldersDisplay-Variable.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="./ui/boot-ext.webp" as="image" type="image/webp" fetchpriority="high" />
+    
+    <script>
+      ;(function () {
+        var d = document.documentElement, q = new URLSearchParams('mode=3d'), m = '3d', see = '3d'
+        var test = /[#&](?:capture=1|bootcheck=1|bakecheck=1|space=test|only=[^&]+)(?:&|$)/.test(location.hash) || q.has('dev') || q.get('bake') === '1'
+        var oldTest = navigator.webdriver && /[#&](?:first=1|view=cut)(?:&|$)/.test(location.hash)
+        if (!test && (m === 'pic' || m === '3d')) see = m
+        else if (!test && !oldTest) {
+          var c = navigator.connection || {}, mm = function (s) { return !!(window.matchMedia && matchMedia(s).matches) }
+          var touch = mm('(pointer: coarse)') || (navigator.maxTouchPoints > 0 && !mm('(pointer: fine)'))
+          var narrow = Math.min(innerWidth || 9999, screen.width || 9999) <= 720
+          var slow = c.saveData === true || /(?:^|-)(?:2g|3g)$/.test(c.effectiveType || '') || (c.downlink > 0 && c.downlink <= 1.5)
+          if (touch || narrow || slow) see = 'pic'
+        }
+        d.setAttribute('data-see', see)
+      })()
+    </script>
+    <style>html[data-see='pic'] #boot { display: none; } html[data-see='pic'] body { background: #f6f4ef; }</style>
+    <script type="module" crossorigin src="./app/GLTFLoader-all.js"></script>
+    <link rel="stylesheet" crossorigin href="./app/base-BDqkJvjj.css">
+  <script>{const m=document.createElement("meta");m.name="hub-bake-parts";m.content=new URL("bake/day/irr.bin",document.baseURI).pathname;document.head.appendChild(m)}</script>
+<script>window.__HUB_PRELOAD=[{"href":"./assets/textures/Concrete034/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Grass004/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Fabric086/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Asphalt031/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Concrete046/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/PavingStones144/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/PavingStones128/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/WoodFloor051/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Gravel043/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Ground103/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Plaster001/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Rubber001/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Wood087/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Carpet014/normal.jpg","rel":"preload","as":"image"},{"href":"./assets/textures/Fabric034/normal.jpg","rel":"preload","as":"image"}]</script>
+</head>
+  <body>
+    <div id="app"></div>
+    <div id="ui"></div>
+    
+    <div id="boot" aria-live="polite">
+      <img class="boot-photo" src="./ui/boot-ext.webp" alt="" decoding="async" fetchpriority="high" />
+      <div class="boot-in">
+        <div class="boot-facade" aria-hidden="true"><div class="boot-cells"></div><i class="boot-scan"></i></div>
+        <div class="boot-bar" role="progressbar" aria-label="불러오는 진행"><i></i></div>
+        <div class="boot-head">
+          <h1 class="boot-mark">서울창조산업허브</h1>
+          <div class="boot-pct"><b>0</b><small>%</small></div>
+        </div>
+        <div class="boot-sub">건물 전체를 걸어 보는 3D</div>
+        <ol class="boot-steps">
+          <li data-k="shell"><i></i><span>건물 뼈대</span><em></em></li>
+          <li data-k="zones"><i></i><span>공간</span><em></em></li>
+          <li data-k="light"><i></i><span>빛</span><em></em></li>
+        </ol>
+        <div class="boot-say">건물을 여는 중</div>
+        <div class="boot-note"><span>처음 여는 데 1 ~ 2분 걸립니다</span><em class="boot-mb"></em></div>
+        <div class="boot-msg" aria-hidden="true">공간을 여는 중…</div>
+      </div>
+    </div>
+
+    
+
+  <script type="module" src="./pz/inject.js"></script><script type="module" src="./pz/views.js"></script><script type="module" src="./pz/addons/characters_pose.js"></script><script type="module" src="./pz/addons/lira_fix.js"></script><script type="module" src="./pz/addons/cloud_garden.js"></script><script type="module" src="./pz/addons/rail_fix.js"></script><script type="module" src="./pz/addons/cg_lira.js"></script><script type="module" src="./pz/addons/cg_photo_A.js"></script><script type="module" src="./pz/addons/cg_photo_B.js"></script></body>
+</html>

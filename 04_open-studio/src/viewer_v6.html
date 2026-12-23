@@ -1,0 +1,164 @@
+<!DOCTYPE html>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>1F 오픈스튜디오 3D</title><link rel="icon" href="data:,">
+<style>
+ :root{--ink:#26272a;--paper:#f6f4ef;--line:#26272a;--on:#f3bf2e}
+ html,body{margin:0;height:100%;overflow:hidden;background:#d9dde0;font-family:"Pretendard","SUIT","Malgun Gothic",sans-serif;color:var(--ink)}
+ canvas#gl{display:block;width:100%;height:100%;cursor:grab;touch-action:none} canvas#gl:active{cursor:grabbing}
+ #boot{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;background:var(--paper);font-size:14px;transition:opacity .5s;z-index:9}#boot b{font-size:22px}
+ .card{position:fixed;background:var(--paper);border:1px solid var(--line)}
+ #head{left:16px;top:16px;width:236px}#head h1{margin:0;padding:10px 12px;font-size:16px;font-weight:700;border-bottom:1px solid #26272a33;display:flex;gap:10px;align-items:baseline}#head h1 i{font-style:normal;font-size:22px}
+ #plan{display:block;width:100%;height:auto}
+ #modes{right:16px;top:16px;display:flex}button{font:inherit;color:inherit;background:none;border:0;cursor:pointer}
+ #modes button{padding:11px 16px;font-size:14px;border-right:1px solid #26272a33}#modes button:last-child{border:0}#modes button[aria-pressed=true]{background:var(--on);font-weight:700}
+ #views{left:16px;right:16px;margin:0 auto;width:fit-content;bottom:16px;display:flex;flex-wrap:wrap;justify-content:center}
+ #views>.g{display:flex;flex-direction:column;border-right:1px solid #26272a33}#views>.g:last-child{border:0}
+ #views>.g>b{font-size:10.5px;font-weight:600;letter-spacing:.04em;opacity:.5;padding:6px 10px 0}
+ #views>.g>div{display:flex}
+ #views>.g button{padding:5px 10px 8px;font-size:12.5px;white-space:nowrap}
+ #views>.g button[aria-pressed=true]{background:var(--ink);color:#fff}
+ #help{right:16px;bottom:70px;font-size:12.5px;line-height:1.75;padding:8px 12px}
+ button:focus-visible{outline:2px solid #1c6fd1;outline-offset:-2px}
+ #toast{position:fixed;top:72px;left:50%;transform:translateX(-50%);background:var(--ink);color:#fff;padding:7px 14px;font-size:13px;opacity:0;transition:opacity .3s;pointer-events:none}
+ body.clean .card{display:none}
+ @media(max-width:760px){#help{display:none}#head{width:150px}#modes button{padding:9px 10px;font-size:12px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.186.1/build/three.module.js"}}</script>
+</head><body>
+<canvas id="gl"></canvas>
+<div id="boot"><b>1F 오픈스튜디오</b><span id="bootMsg">불러오는 중…</span></div>
+<div id="head" class="card"><h1><i>1F</i>오픈스튜디오</h1><svg id="plan" viewBox="-1.2 -5.2 18.8 13" aria-label="평면 위치"></svg></div>
+<div id="modes" class="card" role="group" aria-label="공간 모드"></div>
+<div id="views" class="card" role="group" aria-label="시점"></div>
+<div id="help" class="card">끌기 · 둘러보기<br>W A S D / 방향키 · 걷기<br>Shift · 빠르게 &nbsp; 휠 · 화각<br>1~9 · 0 · − · = · 시점<br>P · 4K 저장 &nbsp; H · 화면 글자 숨김</div>
+<div id="toast"></div>
+<script type="module">
+import * as THREE from 'three';
+const DATA=window.__DATA=/*DATA*/null;
+const CONFIG={eye:1.6,speed:2.2,radius:.25,exposure:/*EXP*/1};
+const MODES=[['lounge','평소 · 라운지'],['closed','커튼 닫고 촬영']];
+const at=(p,t,fov)=>({pos:p,yaw:Math.atan2(p[0]-t[0],p[2]-t[2]),pitch:Math.atan2(t[1]-p[1],Math.hypot(t[0]-p[0],t[2]-p[2])),fov});
+const VIEWS=[
+ {id:'01-lounge',name:'라운지',mode:'lounge',...at([13.5,1.55,1.6],[6.8,1.2,4.1],64)},
+ {id:'02-lounge-front',name:'라운지 정면',mode:'lounge',...at([6.0,1.6,-7.4],[6.0,1.9,0],62)},
+ {id:'03-closed-inside',name:'커튼 닫고 촬영 · 안',mode:'closed',...at([13.0,1.6,1.8],[7.4,1.3,4.15],60)},
+ {id:'04-closed-outside',name:'커튼 닫힘 · 밖',mode:'closed',...at([7.2,1.6,-6.9],[6.1,1.9,0],62)},
+ {id:'05-sign',name:'간판',mode:'lounge',...at([9.8,1.6,-4.6],[10.05,2.25,.4],44)},
+ {id:'06-ceiling',name:'천장 조명',mode:'lounge',...at([14.9,1.5,2.2],[6,2.65,3.4],70)},
+ {id:'07-aerial',name:'조감 · 왼쪽',mode:'lounge',...at([15.8,15.5,-5.2],[8.4,0,3.1],35),clip:3.05},
+ {id:'08-plan',name:'평면',ortho:'plan',keep:1},
+ {id:'09-rcp',name:'천장평면',ortho:'rcp',keep:1},
+ {id:'10-iso',name:'아이소 조감 · 왼쪽',ortho:'iso',keep:1},
+ {id:'11-aerial-r',name:'조감 · 오른쪽',mode:'lounge',...at([.2,15.5,-5.2],[7.6,0,3.1],35),clip:3.05},
+ {id:'12-iso-r',name:'아이소 조감 · 오른쪽',ortho:'isoR',keep:1},
+];
+const $=i=>document.getElementById(i),msg=t=>$('bootMsg').textContent=t,T0=performance.now();
+// 구운 조도만 쓰고, 환경맵은 반사에만 쓴다
+THREE.ShaderChunk.lights_fragment_maps=THREE.ShaderChunk.lights_fragment_maps.replace(/vec3 lightMapIrradiance = [^;]+;/,'vec3 lightMapIrradiance = lightMapTexel.rgb * lightMapTexel.rgb * 16.0 * lightMapIntensity;').replace(/iblIrradiance \+= getIBLIrradiance\([^;]+;/,'');
+const renderer=new THREE.WebGLRenderer({canvas:$('gl'),antialias:true,powerPreference:'high-performance',preserveDrawingBuffer:false});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.setSize(innerWidth,innerHeight,false);
+renderer.toneMapping=THREE.NeutralToneMapping;THREE.ShaderChunk.tonemapping_fragment=THREE.ShaderChunk.tonemapping_fragment.replace('gl_FragColor.rgb = toneMapping','gl_FragColor.rgb *= vec3(.955,1.0,1.12);gl_FragColor.rgb = toneMapping');renderer.toneMappingExposure=CONFIG.exposure;
+const clip=new THREE.Plane(new THREE.Vector3(0,-1,0),1000);renderer.clippingPlanes=[clip];
+const scene=new THREE.Scene(),camera=new THREE.PerspectiveCamera(60,innerWidth/innerHeight,.05,600);camera.rotation.order='YXZ';
+// 평면 · 천장평면: 정투영. 평면은 바닥 위 2.3m 에서 자르고, 천장평면은 3.0m 위만 남겨 아래에서 올려다본 뒤 좌우를 뒤집어 평면과 같은 방향으로 본다(도면 관례)
+const ortho=new THREE.OrthographicCamera(-1,1,1,-1,.1,200);let cam=camera,orthoKind=null;
+function fitOrtho(a){const W=19.6,H=12.4;let hw=W/2,hh=H/2;if(hw/hh<a)hw=hh*a;else hh=hw/a;Object.assign(ortho,{left:-hw,right:hw,top:hh,bottom:-hh});ortho.updateProjectionMatrix()}
+
+// ---------- 재질 ----------
+const rnd=(s=>()=>(s=(s*16807)%2147483647)/2147483647)(11);
+const canvasTex=(w,h,mx,my,draw)=>{const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=8;t.repeat.set(1/mx,1/my);return t};
+const speck=(g,w,h,n,a,r)=>{for(let i=0;i<n;i++){g.fillStyle=`rgba(${rnd()>.5?'0,0,0':'255,255,255'},${a*rnd()})`;const q=r*(.4+rnd());g.beginPath();g.arc(rnd()*w,rnd()*h,q,0,7);g.fill()}};
+const blotch=(g,w,h,n,a)=>{for(let i=0;i<n;i++){const x=rnd()*w,y=rnd()*h,r=w*(.08+rnd()*.2),c=rnd()>.5?'0,0,0':'255,255,255';for(const ox of[-w,0,w])for(const oy of[-h,0,h]){const q=g.createRadialGradient(x+ox,y+oy,0,x+ox,y+oy,r);q.addColorStop(0,`rgba(${c},${a})`);q.addColorStop(1,`rgba(${c},0)`);g.fillStyle=q;g.fillRect(0,0,w,h)}}};
+const tiles=(g,w,h,nx,ny,off,gap)=>{g.fillStyle='#8f8d88';g.fillRect(0,0,w,h);const tw=w/nx,th=h/ny;for(let j=0;j<ny;j++)for(let i=-1;i<=nx;i++){const v=224+rnd()*28|0;const o=off?(j%2)*tw/2:0;if(i===nx&&!o)continue;g.fillStyle=`rgb(${v},${v-1},${v-4})`;g.fillRect(i*tw+o+gap/2,j*th+gap/2,tw-gap,th-gap)}speck(g,w,h,5000,.05,.9)};
+const TEX={
+ mortar:canvasTex(1024,1024,3,3,(g,w,h)=>{g.fillStyle='#f4f3f1';g.fillRect(0,0,w,h);blotch(g,w,h,46,.035);speck(g,w,h,9000,.07,.9)}),
+ linen:canvasTex(256,256,.22,.22,(g,w,h)=>{g.fillStyle='#f3f3f3';g.fillRect(0,0,w,h);for(let i=0;i<256;i+=2){g.fillStyle=`rgba(0,0,0,${rnd()*.09})`;g.fillRect(i,0,1,h);g.fillStyle=`rgba(0,0,0,${rnd()*.06})`;g.fillRect(0,i,w,1)}}),
+ leather:canvasTex(256,256,.22,.22,(g,w,h)=>{g.fillStyle='#fafafa';g.fillRect(0,0,w,h);for(let i=0;i<2600;i++){const x=rnd()*w,y=rnd()*h,r=1+rnd()*2.5;g.fillStyle=`rgba(0,0,0,${.015+rnd()*.03})`;g.beginPath();g.arc(x,y,r,0,7);g.fill()}}),
+ weave:canvasTex(128,128,.06,.06,(g,w,h)=>{g.fillStyle='#f6f6f6';g.fillRect(0,0,w,h);for(let y=0;y<16;y++)for(let x=0;x<16;x++){g.fillStyle=`rgba(0,0,0,${(x+y)%2?.1:.02})`;g.fillRect(x*8,y*8,7,7)}}),
+ carpet:canvasTex(512,512,.5,.5,(g,w,h)=>{g.fillStyle='#e6e6e6';g.fillRect(0,0,w,h);speck(g,w,h,26000,.28,1.5)}),
+ bond:canvasTex(1024,682,1.8,1.2,(g,w,h)=>tiles(g,w,h,2,4,true,3)),
+ slab:canvasTex(1024,1024,2.4,3.6,(g,w,h)=>tiles(g,w,h,4,2,false,3.2)),
+ slabN:canvasTex(1024,1024,1.6,3.6,(g,w,h)=>tiles(g,w,h,4,2,false,4)),
+ dots:canvasTex(256,256,.3,.3,(g,w,h)=>{g.fillStyle='#dcdcdc';g.fillRect(0,0,w,h);for(let j=0;j<6;j++)for(let i=0;i<6;i++){const x=(i+.5)*w/6,y=(j+.5)*h/6;g.fillStyle='rgba(0,0,0,.3)';g.beginPath();g.arc(x+2,y+3,13,0,7);g.fill();g.fillStyle='#fff';g.beginPath();g.arc(x,y,12,0,7);g.fill()}}),
+ ceramic:canvasTex(512,1024,1.2,2.4,(g,w,h)=>{g.fillStyle='#7d7c79';g.fillRect(0,0,w,h);for(let j=0;j<2;j++)for(let i=0;i<2;i++){g.fillStyle='#fbfbf9';g.fillRect(i*w/2+1.5,j*h/2+1.5,w/2-3,h/2-3)}}),
+};
+const ENV={in:null,out:null},matsIn=[],matsOut=[];
+function material(name,lm,ctx){const d=DATA.mats[name]||{c:'#ccc'};
+ if(name==='glass'||name==='glassFar'){const m=new THREE.MeshStandardMaterial({color:name==='glass'?0xe8f0f0:0x8fa3a8,roughness:.03,metalness:name==='glass'?0:.35,transparent:true,opacity:name==='glass'?.085:.72,side:THREE.DoubleSide,depthWrite:name!=='glass'});m.envMapIntensity=name==='glass'?1.5:1;matsOut.push(m);return m}
+ if(d.band)return new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.3,side:THREE.DoubleSide,depthWrite:false});
+ if(d.unlit)return new THREE.MeshBasicMaterial({color:d.c,toneMapped:false});
+ if(d.glow)return new THREE.MeshBasicMaterial({color:new THREE.Color(d.c).multiplyScalar(d.glow),side:THREE.DoubleSide});
+ const m=new THREE.MeshStandardMaterial({color:d.c,roughness:d.r??.8,metalness:d.m||0,lightMap:lm,lightMapIntensity:1,side:d.two?THREE.DoubleSide:THREE.FrontSide});
+ if(d.tex)m.map=TEX[d.tex];m.envMapIntensity=d.m?1:(d.r<.6?.55:.22);(ctx?matsOut:matsIn).push(m);return m}
+
+// ---------- 데이터 풀기 ----------
+const b64=s=>Uint8Array.from(atob(s),c=>c.charCodeAt(0));
+async function gunzip(s){return new Response(new Blob([b64(s)]).stream().pipeThrough(new DecompressionStream('gzip'))).arrayBuffer()}
+async function lightmap(s){const im=await createImageBitmap(new Blob([b64(s)],{type:'image/webp'}),{colorSpaceConversion:'none',premultiplyAlpha:'none'});const t=new THREE.Texture(im);t.flipY=false;t.generateMipmaps=false;t.minFilter=t.magFilter=THREE.LinearFilter;t.channel=1;t.colorSpace=THREE.NoColorSpace;t.needsUpdate=true;return t}
+async function group(d,ctx){const buf=await gunzip(d.bin),lm=await lightmap(d.lm),G=new THREE.Group();
+ for(const p of d.meta.parts){const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.BufferAttribute(new Int16Array(buf,p.p,p.n*3),3,true));g.setAttribute('normal',new THREE.BufferAttribute(new Int8Array(buf,p.nr,p.n*3),3,true));
+  g.setAttribute('uv',new THREE.BufferAttribute(new Float32Array(buf,p.u,p.n*2),2));g.setAttribute('uv1',new THREE.BufferAttribute(new Uint16Array(buf,p.l,p.n*2),2,true));g.setIndex(new THREE.BufferAttribute(new Uint32Array(buf,p.i,p.ni),1));
+  const m=new THREE.Mesh(g,material(p.m,lm,ctx));m.name=p.m;m.scale.setScalar(d.meta.range);m.frustumCulled=false;if(p.m==='glass')m.renderOrder=5;G.add(m)}
+ scene.add(G);return G}
+// 하늘 · 먼 배경
+{const c=canvasTex(1024,512,1,1,(g,w,h)=>{const q=g.createLinearGradient(0,0,0,h);q.addColorStop(0,'#7ea9d6');q.addColorStop(.42,'#c3d9ea');q.addColorStop(.5,'#eef2f2');q.addColorStop(.52,'#d4d4cf');q.addColorStop(1,'#b9b8b2');g.fillStyle=q;g.fillRect(0,0,w,h);for(let i=0;i<150;i++){const x=rnd()*w,y=h*(.16+rnd()*.26),r=18+rnd()*60;const k=g.createRadialGradient(x,y,0,x,y,r);k.addColorStop(0,'rgba(255,255,255,.22)');k.addColorStop(1,'rgba(255,255,255,0)');g.fillStyle=k;g.save();g.translate(0,y*.6);g.scale(1,.4);g.fillRect(x-r,y-r,2*r,2*r);g.restore()}});
+ const s=window.__sky=new THREE.Mesh(new THREE.SphereGeometry(420,48,24),new THREE.MeshBasicMaterial({map:c,side:THREE.BackSide,color:new THREE.Color(1.15,1.15,1.15)}));s.name='sky';scene.add(s);
+ const gr=window.__gnd=new THREE.Mesh(new THREE.CircleGeometry(400,48),new THREE.MeshBasicMaterial({color:0xb5b6ae}));gr.rotation.x=-Math.PI/2;gr.position.y=-7.2;scene.add(gr);
+ for(let i=0;i<46;i++){const a=i/46*Math.PI*2+rnd()*.1,r=85+rnd()*70,h=14+rnd()*26,w=14+rnd()*18,v=.82+rnd()*.35;const b=new THREE.Mesh(new THREE.BoxGeometry(w,h,w*.8),new THREE.MeshBasicMaterial({color:new THREE.Color(v,v*1.01,v*1.03)}));b.position.set(8+Math.cos(a)*r,-7+h/2,Math.sin(a)*r);b.rotation.y=-a;scene.add(b)}}
+{const t=canvasTex(256,256,1,1,(g,w,h)=>{const q=g.createRadialGradient(w/2,h/2,0,w/2,h/2,w/2);q.addColorStop(0,'rgba(255,236,205,1)');q.addColorStop(.45,'rgba(255,236,205,.4)');q.addColorStop(1,'rgba(255,236,205,0)');g.fillStyle=q;g.fillRect(0,0,w,h)});
+ const h=new THREE.Mesh(new THREE.PlaneGeometry(2.9,1.7),new THREE.MeshBasicMaterial({map:t,transparent:true,opacity:.34,blending:THREE.AdditiveBlending,depthWrite:false}));h.position.set(10.075,2.83,.4);h.rotation.y=Math.PI;h.renderOrder=3;scene.add(h)}
+msg('건물 불러오는 중…');const ctxG=await group(DATA.ctx,true);const rooms={};
+for(const[k,n]of MODES){if(!DATA.modes[k])continue;msg(n+' 불러오는 중…');rooms[k]=await group(DATA.modes[k],false);rooms[k].visible=false}
+// 반사용 환경(실내 · 실외)
+const pm=new THREE.PMREMGenerator(renderer);function probe(p){const rt=new THREE.WebGLCubeRenderTarget(256,{type:THREE.HalfFloatType}),cc=new THREE.CubeCamera(.1,600,rt);cc.position.set(...p);const tm=renderer.toneMapping;renderer.toneMapping=THREE.NoToneMapping;cc.update(renderer,scene);renderer.toneMapping=tm;const e=pm.fromCubemap(rt.texture).texture;rt.dispose();return e}
+const first=MODES.find(m=>rooms[m[0]])[0];rooms[first].visible=true;msg('반사 준비 중…');
+ENV.out=probe([6,1.7,-5]);ENV.in=probe([9,1.6,2.9]);for(const m of matsIn){m.envMap=ENV.in}for(const m of matsOut){m.envMap=ENV.out}
+let mode=first;const solids=()=>DATA.modes[mode].meta.solids;
+function setMode(k){if(!rooms[k])return;for(const r in rooms)rooms[r].visible=r===k;mode=k;for(const b of $('modes').children)b.setAttribute('aria-pressed',b.dataset.k===k);if(player&&blocked(player.x,player.z)&&flyY===null){const s=DATA.spawn;player.x=s[0];player.z=s[1]}}
+
+// ---------- 걷기 · 둘러보기 ----------
+let flyY=null;const player={x:5,z:-5.2,y:CONFIG.eye,yaw:Math.PI,pitch:0};const keys=new Set();
+addEventListener('keydown',e=>{if(e.ctrlKey||e.metaKey)return;keys.add(e.code);if(/^Digit[1-9]$/.test(e.code))goView(+e.code.slice(5)-1);if(e.code==='Digit0')goView(9);if(e.code==='Minus')goView(10);if(e.code==='Equal')goView(11);if(e.code==='KeyP')saveCut();if(e.code==='KeyC')dumpView();if(e.code==='KeyH')document.body.classList.toggle('clean')});
+addEventListener('keyup',e=>keys.delete(e.code));addEventListener('blur',()=>keys.clear());
+let drag=null;const cv=renderer.domElement;
+cv.addEventListener('pointerdown',e=>{if(e.button===0){drag={x:e.clientX,y:e.clientY};cv.setPointerCapture(e.pointerId)}});
+cv.addEventListener('pointermove',e=>{if(!drag)return;const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;if(cam===ortho){const k=(ortho.right-ortho.left)/ortho.zoom/cv.clientWidth,R=new THREE.Vector3(1,0,0).applyQuaternion(ortho.quaternion),U=new THREE.Vector3(0,1,0).applyQuaternion(ortho.quaternion);ortho.position.addScaledVector(R,-dx*k*(orthoKind==='rcp'?-1:1)).addScaledVector(U,dy*k);return}player.yaw-=dx*.0032;player.pitch=THREE.MathUtils.clamp(player.pitch-dy*.0032,-1.3,1.3)});
+cv.addEventListener('pointerup',()=>drag=null);cv.addEventListener('pointercancel',()=>drag=null);
+cv.addEventListener('wheel',e=>{if(cam===ortho){ortho.zoom=THREE.MathUtils.clamp(ortho.zoom*(e.deltaY>0?.9:1.11),.6,6);ortho.updateProjectionMatrix();return}camera.fov=THREE.MathUtils.clamp(camera.fov+e.deltaY*.02,28,85);camera.updateProjectionMatrix()},{passive:true});
+function blocked(x,z){const r=CONFIG.radius;if(x<-9||x>15.9||z<-9.5||z>6.2)return true;return solids().some(s=>x+r>s[0]&&x-r<s[1]&&z+r>s[2]&&z-r<s[3])||DATA.piers.some(s=>x+r>s[0]&&x-r<s[1]&&z+r>s[2]&&z-r<s[3])}
+function move(dt){let f=0,s=0;if(keys.has('KeyW')||keys.has('ArrowUp'))f++;if(keys.has('KeyS')||keys.has('ArrowDown'))f--;if(keys.has('KeyD')||keys.has('ArrowRight'))s++;if(keys.has('KeyA')||keys.has('ArrowLeft'))s--;if(!f&&!s)return;
+ if(flyY!==null&&(clip.constant<100||cam===ortho)){leaveOrtho();clip.constant=1000;player.x=5;player.z=-5.2;player.pitch=0;player.yaw=Math.PI}
+ const sp=CONFIG.speed*(keys.has('ShiftLeft')||keys.has('ShiftRight')?2:1)*dt/Math.hypot(f,s),a=Math.sin(player.yaw),c=Math.cos(player.yaw),dx=(-a*f+c*s)*sp,dz=(-c*f-a*s)*sp,stuck=blocked(player.x,player.z);
+ if(stuck||!blocked(player.x+dx,player.z))player.x+=dx;if(stuck||!blocked(player.x,player.z+dz))player.z+=dz;flyY=null;markView(-1)}
+function applyCamera(){player.y+=((flyY??CONFIG.eye)-player.y)*.2;camera.position.set(player.x,player.y,player.z);camera.rotation.set(player.pitch,player.yaw,0)}
+// ---------- 시점 · 저장 ----------
+let curView=-1;const markView=i=>{curView=i;for(const b of $('views').querySelectorAll('button'))b.setAttribute('aria-pressed',+b.dataset.i===i)};
+const railLine=(()=>{const X0=.95,X1=15.5,Z0=1.08,Z1=5.98,R=.45,pts=[];const arc=(cx,cz,a0)=>{for(let i=0;i<=8;i++){const a=a0+i/8*Math.PI/2;pts.push(new THREE.Vector3(cx+Math.cos(a)*R,2.25,cz+Math.sin(a)*R))}};arc(X1-R,Z0+R,-Math.PI/2);arc(X1-R,Z1-R,0);arc(X0+R,Z1-R,Math.PI/2);arc(X0+R,Z0+R,Math.PI);
+ const l=new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(pts),new THREE.LineDashedMaterial({color:0x8a6d3b,dashSize:.18,gapSize:.1}));l.computeLineDistances();l.visible=false;scene.add(l);return l})();
+function leaveOrtho(){scene.background=null;railLine.visible=false;cam=camera;orthoKind=null;clip.normal.set(0,-1,0);cv.style.transform='';__sky.visible=__gnd.visible=true}
+function goOrtho(k){cam=ortho;orthoKind=k;flyY=0;__sky.visible=__gnd.visible=false;ortho.zoom=1;fitOrtho(cv.clientWidth/cv.clientHeight);
+ scene.background=new THREE.Color(0xe8e6e1);railLine.visible=k==='plan';if(k==='iso'||k==='isoR'){const r=k==='isoR',c=new THREE.Vector3(8.0,.4,2.3),d=new THREE.Vector3(r?-1:1,2.0,-1.1).normalize();ortho.position.copy(c).addScaledVector(d,60);ortho.up.set(0,1,0);ortho.lookAt(c);ortho.zoom=.96;ortho.updateProjectionMatrix();clip.normal.set(0,-1,0);clip.constant=3.05;cv.style.transform=''}else if(k==='plan'){ortho.position.set(8.0,40,1.75);ortho.up.set(0,0,-1);ortho.lookAt(8.0,0,1.75);clip.normal.set(0,-1,0);clip.constant=2.3;cv.style.transform=''}
+ else{ortho.position.set(8.0,-30,1.75);ortho.up.set(0,0,-1);ortho.lookAt(8.0,10,1.75);clip.normal.set(0,1,0);clip.constant=-3.0;cv.style.transform='scaleX(-1)'}}
+function goView(i,keep){const v=VIEWS[i];if(!v)return;if(v.ortho){goOrtho(v.ortho);markView(i);toast(v.ortho.startsWith('iso')?'아이소 조감 · 화각 없이 (끌기 · 이동, 휠 · 확대)':v.ortho==='plan'?'평면 · 바닥 위 2.3m에서 자른 모습 (끌기 · 이동, 휠 · 확대)':'천장평면 · 3.0m 위 천장을 도면 방향으로 (끌기 · 이동, 휠 · 확대)');return}leaveOrtho();if(!keep)setMode(v.mode);player.x=v.pos[0];player.z=v.pos[2];player.y=flyY=v.pos[1];player.yaw=v.yaw;player.pitch=v.pitch;camera.fov=v.fov;camera.updateProjectionMatrix();clip.constant=v.clip??1000;applyCamera();markView(i)}
+function capture(w=3840,h=2160){if(cam===ortho){const pr=renderer.getPixelRatio(),s=renderer.getSize(new THREE.Vector2());renderer.setPixelRatio(1);renderer.setSize(w,h,false);fitOrtho(w/h);renderer.render(scene,ortho);let u=cv.toDataURL('image/png');if(orthoKind==='rcp'){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');g.translate(w,0);g.scale(-1,1);g.drawImage(cv,0,0);u=c.toDataURL('image/png')}renderer.setPixelRatio(pr);renderer.setSize(s.x,s.y,false);fitOrtho(s.x/s.y);return u}const pr=renderer.getPixelRatio(),s=renderer.getSize(new THREE.Vector2()),a=camera.aspect;renderer.setPixelRatio(1);renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();renderer.render(scene,camera);const u=cv.toDataURL('image/png');renderer.setPixelRatio(pr);renderer.setSize(s.x,s.y,false);camera.aspect=a;camera.updateProjectionMatrix();return u}
+function saveCut(){const i=curView,a=document.createElement('a');a.href=capture();a.download=`오픈스튜디오_${i>=0?VIEWS[i].id:mode}-4k.png`;a.click();toast('4K 그림을 저장했습니다')}
+function dumpView(){const r=n=>+n.toFixed(3),s=`pos:[${r(player.x)},${r(player.y)},${r(player.z)}],yaw:${r(player.yaw)},pitch:${r(player.pitch)},fov:${Math.round(camera.fov)},mode:'${mode}'`;console.log('[view]',s);navigator.clipboard?.writeText(s).catch(()=>{});toast('지금 시점을 복사했습니다')}
+let tt;function toast(t){const e=$('toast');e.textContent=t;e.style.opacity=1;clearTimeout(tt);tt=setTimeout(()=>e.style.opacity=0,1800)}
+for(const[k,n]of MODES){if(!rooms[k])continue;const b=document.createElement('button');b.textContent=n;b.dataset.k=k;b.onclick=()=>{setMode(k);b.blur()};$('modes').append(b)}
+// 시점 버튼: 묶음 없이 전부 펼쳐 두고, 작은 제목으로만 구역을 나눈다
+const KEY={0:'1',1:'2',2:'3',3:'4',4:'5',5:'6',6:'7',7:'8',8:'9',9:'0',10:'−',11:'='};
+const VGROUPS=[['실내',[[0,'라운지'],[2,'커튼 닫고 촬영'],[5,'천장 조명']]],['밖에서',[[1,'라운지 정면'],[3,'커튼 닫힘'],[4,'간판']]],['조감',[[6,'조감 왼쪽'],[10,'조감 오른쪽'],[9,'아이소 왼쪽'],[11,'아이소 오른쪽']]],['도면',[[7,'평면'],[8,'천장평면']]]];
+for(const[gname,items]of VGROUPS){const g=document.createElement('div');g.className='g';const t=document.createElement('b');t.textContent=gname;const row=document.createElement('div');g.append(t,row);
+ for(const[i,n]of items){VIEWS[i].short=n;const b=document.createElement('button');b.dataset.i=i;b.textContent=n;if(KEY[i])b.title='단축키 '+KEY[i];b.onclick=()=>{goView(i);b.blur()};row.append(b)}
+ $('views').append(g)}
+$('plan').innerHTML='<rect x="-1.2" y="-5.2" width="18.8" height="13" fill="#e9e6de"/><rect x="0" y="0" width="15.9" height="6.47" fill="#f3bf2e" stroke="#26272a" stroke-width=".12"/><path d="M.79 0H8.255" stroke="#fff" stroke-width=".26"/><path d="M8.975 0H11.175" stroke="#fff" stroke-width=".26"/><g fill="#26272a"><rect x=".3" y=".35" width=".45" height=".4"/><rect x="8.2" y=".35" width=".45" height=".4"/><rect x=".3" y="4.25" width=".45" height=".45"/></g><text x="8" y="-3.9" font-size=".95" text-anchor="middle" fill="#26272a">필로티</text><g id="me"><path d="M0 0L-.95 -2A2.2 2.2 0 0 1 .95 -2Z" fill="#26272a55"/><circle r=".36" fill="#26272a"/></g>';
+const me=$('me');
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();fitOrtho(innerWidth/innerHeight);renderer.setSize(innerWidth,innerHeight,false)});
+// 부팅: 모든 모드의 셰이더 · 텍스처를 미리 올려 전환 때 멈추지 않게 한다
+msg('화면 준비 중…');for(const r in rooms){for(const q in rooms)rooms[q].visible=q===r;await renderer.compileAsync(scene,camera);renderer.render(scene,camera)}
+const spawnBlocked=(()=>{mode='lounge';return blocked(5,-5.2)})();goView(0);
+const clock=new THREE.Clock();renderer.setAnimationLoop(()=>{move(Math.min(clock.getDelta(),.05));if(cam===camera)applyCamera();me.setAttribute('transform',`translate(${THREE.MathUtils.clamp(player.x,-.8,17.2).toFixed(2)} ${THREE.MathUtils.clamp(player.z,-4.8,7.4).toFixed(2)}) rotate(${(-player.yaw*180/Math.PI).toFixed(1)})`);renderer.render(scene,cam)});
+const bootMs=Math.round(performance.now()-T0);console.log(`[boot] ${bootMs}ms · programs ${renderer.info.programs.length}`);$('boot').style.opacity=0;$('boot').style.pointerEvents='none';setTimeout(()=>$('boot').remove(),600);
+window.__app={ready:true,bootMs,spawnBlocked,views:VIEWS.map(v=>v.id),lights:0,programs:()=>renderer.info.programs.length,pose:()=>({x:player.x,z:player.z,yaw:player.yaw,pitch:player.pitch}),goView,setMode,capture,scene,camera,renderer,player};
+</script></body></html>

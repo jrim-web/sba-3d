@@ -1,0 +1,9 @@
+import {chromium} from 'playwright-core';import {pathToFileURL} from 'node:url';import path from 'node:path';
+const[,,f,js]=process.argv;const b=await chromium.launch({channel:'chrome',args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:800,height:450}});
+await p.goto(pathToFileURL(path.resolve(f)).href);await p.waitForFunction('window.__app?.ready',null,{timeout:120000});
+const r=await p.evaluate(rays=>{const S=__app.scene;const T=S.children[0].constructor;const out=[];
+ // manual ray vs triangles
+ const res=[];for(const [o,d] of rays){let best=1e9,bn=null,bm=null;S.traverse(m=>{if(!m.isMesh||!m.visible)return;const g=m.geometry,P=g.attributes.position,I=g.index;if(!P)return;m.updateMatrixWorld();const e=m.matrixWorld.elements;const tf=i=>{const x=P.getX(i),y=P.getY(i),z=P.getZ(i);return[e[0]*x+e[4]*y+e[8]*z+e[12],e[1]*x+e[5]*y+e[9]*z+e[13],e[2]*x+e[6]*y+e[10]*z+e[14]]};
+  const n=I?I.count:P.count;for(let k=0;k<n;k+=3){const a=tf(I?I.getX(k):k),b=tf(I?I.getX(k+1):k+1),c=tf(I?I.getX(k+2):k+2);
+   const e1=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],e2=[c[0]-a[0],c[1]-a[1],c[2]-a[2]];const pv=[d[1]*e2[2]-d[2]*e2[1],d[2]*e2[0]-d[0]*e2[2],d[0]*e2[1]-d[1]*e2[0]];const det=e1[0]*pv[0]+e1[1]*pv[1]+e1[2]*pv[2];if(Math.abs(det)<1e-9)continue;const iv=1/det;const tv=[o[0]-a[0],o[1]-a[1],o[2]-a[2]];const u=(tv[0]*pv[0]+tv[1]*pv[1]+tv[2]*pv[2])*iv;if(u<0||u>1)continue;const q=[tv[1]*e1[2]-tv[2]*e1[1],tv[2]*e1[0]-tv[0]*e1[2],tv[0]*e1[1]-tv[1]*e1[0]];const v=(d[0]*q[0]+d[1]*q[1]+d[2]*q[2])*iv;if(v<0||u+v>1)continue;const t=(e2[0]*q[0]+e2[1]*q[1]+e2[2]*q[2])*iv;if(t>0.01&&t<best){best=t;bn=(m.name||'')+'|'+(m.material?.name||'')+'|'+m.type+'|det'+Math.sign(det);}}});res.push([best.toFixed(2),bn])}return res},JSON.parse(js));
+console.log(JSON.stringify(r,null,0));await b.close();

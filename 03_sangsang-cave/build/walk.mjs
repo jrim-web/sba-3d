@@ -1,0 +1,12 @@
+// 실제 키 입력으로 걷기 + 통로(반폭 .25 / .6) 도달 검사
+import {chromium} from 'playwright-core';import {pathToFileURL} from 'node:url';import path from 'node:path';
+const b=await chromium.launch({channel:'chrome',args:['--use-angle=d3d11','--enable-gpu','--ignore-gpu-blocklist']});const p=await b.newPage({viewport:{width:1600,height:900}});let err=[];p.on('pageerror',e=>err.push(e.message));p.on('console',m=>m.type()==='error'&&err.push(m.text()));
+await p.goto(pathToFileURL(path.resolve(process.argv[2])).href);await p.waitForFunction('window.__app?.ready',null,{timeout:120000});
+const pose=()=>p.evaluate('__app.pose()');const hold=async(k,ms)=>{await p.keyboard.down(k);await p.waitForTimeout(ms);await p.keyboard.up(k)};
+await p.evaluate(()=>{__app.goView(3);__app.player.x=23.4;__app.player.z=6.5;__app.player.yaw=Math.PI/2});let a=await pose();await hold('KeyW',1500);let c=await pose();console.log('W 앞으로',(a.x-c.x).toFixed(2),'m');await hold('KeyD',800);let d=await pose();console.log('D 오른쪽(z-)',(c.z-d.z).toFixed(2));await hold('KeyS',600);let e=await pose();console.log('S 뒤로',(e.x-d.x).toFixed(2));
+await p.mouse.move(800,400);await p.mouse.down();await p.mouse.move(1000,400,{steps:5});await p.mouse.up();const f=await pose();console.log('끌기 yaw',(f.yaw-e.yaw).toFixed(2));
+// 벽 막힘: 남쪽 벽으로 계속
+await p.evaluate(()=>{__app.player.x=4.5;__app.player.z=23.4;__app.player.yaw=Math.PI;});await hold('KeyW',1500);console.log('남쪽 유리 앞에서 멈춤 z',(await pose()).z.toFixed(2));
+console.log(await p.evaluate(()=>{const S=__app.solids(),n=.1,W=250,H=250;const out={};for(const r of[.25,.6]){const bl=(x,z)=>x<.2||z<.2||x>24.3||z>24.7||S.some(s=>x+r>s[0]&&x-r<s[1]&&z+r>s[2]&&z-r<s[3]);const seen=new Uint8Array(W*H),q=[[200,60]];seen[60*W+200]=1;while(q.length){const[i,j]=q.pop();for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const x=i+a,z=j+b;if(x<0||z<0||x>=W||z>=H||seen[z*W+x]||bl(x*n,z*n))continue;seen[z*W+x]=1;q.push([x,z])}}
+ const T={'상단서가':[12,1.3],'키즈':[10.4,5.2],'디저트':[12.4,5],'파이':[21.4,2.6],'입구':[23.3,6.5],'부스통로':[3.1,14],'Starters안':[5.05,11.7],'Mains안':[8.85,11.7],'Sides옆':[10.75,11.7],'바안쪽':[13.2,17],'남쪽통로':[10,23.2],'로비쪽통로':[17.9,17],'픽업':[15.8,13.2],'벽서가앞':[10,18.6]};out['반폭'+r]=Object.entries(T).map(([k,[x,z]])=>{let ok=0;for(let a=-4;a<=4;a++)for(let b=-4;b<=4;b++)if(seen[Math.round(z/n+b)*W+Math.round(x/n+a)])ok=1;return k+(ok?' O':' X')}).join(', ')}return JSON.stringify(out,null,1)}));
+await p.waitForTimeout(500);console.log('오류',err.length,err.slice(0,3));await b.close();

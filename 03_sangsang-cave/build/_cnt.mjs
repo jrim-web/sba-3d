@@ -1,0 +1,1 @@
+const m=await import(process.env.ROOM||'./room_ch.mjs');const g=m.buildRoom();let t=0;for(const p of Object.values(g.parts))t+=p.idx.length/3;console.log('tris',t,'charts',g.charts.length,'lights',g.lights.length,'solids',g.solids.length)
